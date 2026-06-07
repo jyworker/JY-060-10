@@ -4,6 +4,8 @@ package com.myweb.backend.controller.admin;
 import com.alibaba.fastjson.JSONObject;
 import com.myweb.backend.pojo.Skill;
 import com.myweb.backend.pojo.Skin;
+import com.myweb.backend.pojo.SkinBundle;
+import com.myweb.backend.pojo.SkinDiscount;
 import com.myweb.backend.service.admin.AdminService;
 import com.myweb.backend.service.record.recentUpdate.RecentUpdateService;
 import com.myweb.backend.service.user.account.GameInfoService;
@@ -19,6 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -160,5 +167,109 @@ public class AdminController {
     public Map<String, String> deleteRecentUpdate(@RequestParam Map<String, String> map) {
         Integer id = Integer.valueOf(map.get("id"));
         return recentUpdateService.deleteRecentUpdate(id);
+    }
+
+    @PostMapping("/api/admin/getAllSkinDiscountInfo/")
+    public JSONObject getAllSkinDiscountInfo(@RequestParam Map<String, String> map) {
+        Integer page = Integer.parseInt(map.get("page"));
+        return adminService.getAllSkinDiscountInfo(page);
+    }
+
+    @PostMapping("/api/admin/create/skinDiscount/")
+    public Map<String, String> createSkinDiscount(@RequestParam Map<String, String> map) throws ParseException {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        Integer skinId = Integer.valueOf(map.get("skinId"));
+        Float discountRate = Float.valueOf(map.get("discountRate"));
+        Date startTime = sdf.parse(map.get("startTime"));
+        Date endTime = sdf.parse(map.get("endTime"));
+        Integer limitPerUser = map.get("limitPerUser") != null ? Integer.valueOf(map.get("limitPerUser")) : null;
+        Integer stock = map.get("stock") != null ? Integer.valueOf(map.get("stock")) : null;
+        Integer status = map.get("status") != null ? Integer.valueOf(map.get("status")) : 1;
+
+        SkinDiscount discount = new SkinDiscount(null, skinId, discountRate, startTime, endTime, limitPerUser, stock, 0, status);
+        return adminService.createSkinDiscount(discount);
+    }
+
+    @PostMapping("/api/admin/update/skinDiscount/")
+    public Map<String, String> updateSkinDiscount(@RequestParam Map<String, String> map) throws ParseException {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        Integer discountId = Integer.valueOf(map.get("discountId"));
+        Integer skinId = map.get("skinId") != null ? Integer.valueOf(map.get("skinId")) : null;
+        Float discountRate = map.get("discountRate") != null ? Float.valueOf(map.get("discountRate")) : null;
+        Date startTime = map.get("startTime") != null ? sdf.parse(map.get("startTime")) : null;
+        Date endTime = map.get("endTime") != null ? sdf.parse(map.get("endTime")) : null;
+        Integer limitPerUser = map.get("limitPerUser") != null ? Integer.valueOf(map.get("limitPerUser")) : null;
+        Integer stock = map.get("stock") != null ? Integer.valueOf(map.get("stock")) : null;
+        Integer status = map.get("status") != null ? Integer.valueOf(map.get("status")) : null;
+
+        SkinDiscount discount = new SkinDiscount(discountId, skinId, discountRate, startTime, endTime, limitPerUser, stock, null, status);
+        return adminService.updateSkinDiscount(discount);
+    }
+
+    @PostMapping("/api/admin/delete/skinDiscount/")
+    public Map<String, String> deleteSkinDiscount(@RequestParam Map<String, String> map) {
+        Integer discountId = Integer.valueOf(map.get("discountId"));
+        return adminService.deleteSkinDiscount(discountId);
+    }
+
+    @PostMapping("/api/admin/getAllSkinBundleInfo/")
+    public JSONObject getAllSkinBundleInfo(@RequestParam Map<String, String> map) {
+        Integer page = Integer.parseInt(map.get("page"));
+        return adminService.getAllSkinBundleInfo(page);
+    }
+
+    @PostMapping("/api/admin/create/skinBundle/")
+    public Map<String, String> createSkinBundle(@RequestParam Map<String, String> map) throws ParseException {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        String bundleName = map.get("bundleName");
+        String bundleImg = map.get("bundleImg");
+        Integer bundlePrice = Integer.valueOf(map.get("bundlePrice"));
+        Date startTime = map.get("startTime") != null ? sdf.parse(map.get("startTime")) : null;
+        Date endTime = map.get("endTime") != null ? sdf.parse(map.get("endTime")) : null;
+        Integer stock = map.get("stock") != null ? Integer.valueOf(map.get("stock")) : null;
+        Integer status = map.get("status") != null ? Integer.valueOf(map.get("status")) : 1;
+        String description = map.get("description");
+        String skinIdsStr = map.get("skinIds");
+        List<Integer> skinIds = new ArrayList<>();
+        if (skinIdsStr != null && !skinIdsStr.isEmpty()) {
+            String[] ids = skinIdsStr.split(",");
+            for (String id : ids) {
+                skinIds.add(Integer.valueOf(id.trim()));
+            }
+        }
+
+        SkinBundle bundle = new SkinBundle(null, bundleName, bundleImg, bundlePrice, null, startTime, endTime, stock, 0, status, description);
+        return adminService.createSkinBundle(bundle, skinIds);
+    }
+
+    @PostMapping("/api/admin/update/skinBundle/")
+    public Map<String, String> updateSkinBundle(@RequestParam Map<String, String> map) throws ParseException {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        Integer bundleId = Integer.valueOf(map.get("bundleId"));
+        String bundleName = map.get("bundleName");
+        String bundleImg = map.get("bundleImg");
+        Integer bundlePrice = map.get("bundlePrice") != null ? Integer.valueOf(map.get("bundlePrice")) : null;
+        Date startTime = map.get("startTime") != null ? sdf.parse(map.get("startTime")) : null;
+        Date endTime = map.get("endTime") != null ? sdf.parse(map.get("endTime")) : null;
+        Integer stock = map.get("stock") != null ? Integer.valueOf(map.get("stock")) : null;
+        Integer status = map.get("status") != null ? Integer.valueOf(map.get("status")) : null;
+        String description = map.get("description");
+        String skinIdsStr = map.get("skinIds");
+        List<Integer> skinIds = new ArrayList<>();
+        if (skinIdsStr != null && !skinIdsStr.isEmpty()) {
+            String[] ids = skinIdsStr.split(",");
+            for (String id : ids) {
+                skinIds.add(Integer.valueOf(id.trim()));
+            }
+        }
+
+        SkinBundle bundle = new SkinBundle(bundleId, bundleName, bundleImg, bundlePrice, null, startTime, endTime, stock, null, status, description);
+        return adminService.updateSkinBundle(bundle, skinIds);
+    }
+
+    @PostMapping("/api/admin/delete/skinBundle/")
+    public Map<String, String> deleteSkinBundle(@RequestParam Map<String, String> map) {
+        Integer bundleId = Integer.valueOf(map.get("bundleId"));
+        return adminService.deleteSkinBundle(bundleId);
     }
 }

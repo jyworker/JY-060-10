@@ -9,7 +9,9 @@ public interface StoreService {
     Map<String, String> buySkin(Integer skinId);
     Map<String, String> getTankSkin(Integer skinId);
     Map<String, String> updateUsingSkin(Integer skinId);
-    
 
-    
+    Map<String, String> buySkinWithDiscount(Integer skinId, Integer discountId);
+    Map<String, String> buySkinBundle(Integer bundleId);
+    JSONObject getBundlesStore(Integer page);
+    JSONObject getSkinDiscountInfo(Integer skinId);
 }

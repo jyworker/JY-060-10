@@ -3,6 +3,7 @@ package com.myweb.backend.service.impl.admin;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.myweb.backend.mapper.*;
@@ -18,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -43,6 +45,12 @@ public class AdminServerImpl implements AdminService {
     private UserSkinMapper userSkinMapper;
     @Autowired
     private UserSkillMapper userSkillMapper;
+    @Autowired
+    private SkinDiscountMapper skinDiscountMapper;
+    @Autowired
+    private SkinBundleMapper skinBundleMapper;
+    @Autowired
+    private SkinBundleItemMapper skinBundleItemMapper;
     private Map<String, String> map;
     
     @Override
@@ -180,7 +188,7 @@ public class AdminServerImpl implements AdminService {
             return map;
         }
         
-        Skin skin = new Skin(null, sKinForm.getSkinName(),sKinForm.getSkinImg(), sKinForm.getExtraDamage(), sKinForm.getExtraHp(), sKinForm.getCooling(), sKinForm.getPrice(),sKinForm.getRole());
+        Skin skin = new Skin(null, sKinForm.getSkinName(),sKinForm.getSkinImg(), sKinForm.getExtraDamage(), sKinForm.getExtraHp(), sKinForm.getCooling(), sKinForm.getPrice(),sKinForm.getRole(), sKinForm.getStock());
         skinMapper.insert(skin);
         map = new HashMap<>();
         map.put("success_message", "success");
@@ -243,6 +251,9 @@ public class AdminServerImpl implements AdminService {
         skin1.setRole(skin.getRole());
         skin1.setPrice(skin.getPrice());
         skin1.setExtraDamage(skin.getExtraDamage());
+        if (skin.getStock() != null) {
+            skin1.setStock(skin.getStock());
+        }
         
         skinMapper.updateById(skin1);
         map = new HashMap<>();
@@ -301,6 +312,7 @@ public class AdminServerImpl implements AdminService {
             ans.put("cooling", skin.getCooling());
             ans.put("price", skin.getPrice());
             ans.put("role", skin.getRole());
+            ans.put("stock", skin.getStock());
             list.add(ans);
         }
         JSONObject resp = new JSONObject();
@@ -374,5 +386,262 @@ public class AdminServerImpl implements AdminService {
         return map;
     }
 
+    @Override
+    public Map<String, String> createSkinDiscount(SkinDiscount discount) {
+        map = new HashMap<>();
+        if (discount.getSkinId() == null || discount.getDiscountRate() == null || 
+                discount.getStartTime() == null || discount.getEndTime() == null) {
+            map.put("success_message", "参数有误!!!");
+            return map;
+        }
+        if (discount.getDiscountRate() <= 0 || discount.getDiscountRate() > 1) {
+            map.put("success_message", "折扣率必须在0-1之间!!!");
+            return map;
+        }
+        if (discount.getEndTime().before(discount.getStartTime())) {
+            map.put("success_message", "结束时间不能早于开始时间!!!");
+            return map;
+        }
+        if (discount.getSoldCount() == null) {
+            discount.setSoldCount(0);
+        }
+        if (discount.getStatus() == null) {
+            discount.setStatus(1);
+        }
+        skinDiscountMapper.insert(discount);
+        map.put("success_message", "success");
+        return map;
+    }
+
+    @Override
+    public Map<String, String> updateSkinDiscount(SkinDiscount discount) {
+        map = new HashMap<>();
+        if (discount.getId() == null) {
+            map.put("success_message", "参数有误!!!");
+            return map;
+        }
+        SkinDiscount existDiscount = skinDiscountMapper.selectById(discount.getId());
+        if (existDiscount == null) {
+            map.put("success_message", "折扣不存在!!!");
+            return map;
+        }
+        if (discount.getSkinId() != null) {
+            existDiscount.setSkinId(discount.getSkinId());
+        }
+        if (discount.getDiscountRate() != null) {
+            if (discount.getDiscountRate() <= 0 || discount.getDiscountRate() > 1) {
+                map.put("success_message", "折扣率必须在0-1之间!!!");
+                return map;
+            }
+            existDiscount.setDiscountRate(discount.getDiscountRate());
+        }
+        if (discount.getStartTime() != null) {
+            existDiscount.setStartTime(discount.getStartTime());
+        }
+        if (discount.getEndTime() != null) {
+            if (discount.getEndTime().before(existDiscount.getStartTime())) {
+                map.put("success_message", "结束时间不能早于开始时间!!!");
+                return map;
+            }
+            existDiscount.setEndTime(discount.getEndTime());
+        }
+        if (discount.getLimitPerUser() != null) {
+            existDiscount.setLimitPerUser(discount.getLimitPerUser());
+        }
+        if (discount.getStock() != null) {
+            existDiscount.setStock(discount.getStock());
+        }
+        if (discount.getStatus() != null) {
+            existDiscount.setStatus(discount.getStatus());
+        }
+        skinDiscountMapper.updateById(existDiscount);
+        map.put("success_message", "success");
+        return map;
+    }
+
+    @Override
+    public Map<String, String> deleteSkinDiscount(Integer discountId) {
+        map = new HashMap<>();
+        skinDiscountMapper.deleteById(discountId);
+        map.put("success_message", "success");
+        return map;
+    }
+
+    @Override
+    public JSONObject getAllSkinDiscountInfo(Integer page) {
+        IPage<SkinDiscount> discountIPage = new Page<>(page, 10);
+        QueryWrapper<SkinDiscount> queryWrapper = new QueryWrapper<>();
+        queryWrapper.orderByDesc("id");
+
+        List<SkinDiscount> discountList = skinDiscountMapper.selectPage(discountIPage, queryWrapper).getRecords();
+        List<JSONObject> list = new ArrayList<>();
+
+        for (SkinDiscount discount : discountList) {
+            JSONObject ans = new JSONObject();
+            ans.put("discountId", discount.getId());
+            ans.put("skinId", discount.getSkinId());
+            ans.put("discountRate", discount.getDiscountRate());
+            ans.put("startTime", discount.getStartTime());
+            ans.put("endTime", discount.getEndTime());
+            ans.put("limitPerUser", discount.getLimitPerUser());
+            ans.put("stock", discount.getStock());
+            ans.put("soldCount", discount.getSoldCount());
+            ans.put("status", discount.getStatus());
+            list.add(ans);
+        }
+        JSONObject resp = new JSONObject();
+        resp.put("discountInfos", list);
+        resp.put("record_count", skinDiscountMapper.selectCount(null));
+        return resp;
+    }
+
+    @Override
+    @Transactional
+    public Map<String, String> createSkinBundle(SkinBundle bundle, List<Integer> skinIds) {
+        map = new HashMap<>();
+        if (bundle.getBundleName() == null || bundle.getBundlePrice() == null || 
+                skinIds == null || skinIds.isEmpty()) {
+            map.put("success_message", "参数有误!!!");
+            return map;
+        }
+        if (bundle.getSoldCount() == null) {
+            bundle.setSoldCount(0);
+        }
+        if (bundle.getStatus() == null) {
+            bundle.setStatus(1);
+        }
+        
+        int originalPrice = 0;
+        for (Integer skinId : skinIds) {
+            Skin skin = skinMapper.selectById(skinId);
+            if (skin != null) {
+                originalPrice += skin.getPrice();
+            }
+        }
+        bundle.setOriginalPrice(originalPrice);
+        
+        skinBundleMapper.insert(bundle);
+        
+        for (Integer skinId : skinIds) {
+            SkinBundleItem item = new SkinBundleItem(null, bundle.getId(), skinId);
+            skinBundleItemMapper.insert(item);
+        }
+        
+        map.put("success_message", "success");
+        return map;
+    }
+
+    @Override
+    @Transactional
+    public Map<String, String> updateSkinBundle(SkinBundle bundle, List<Integer> skinIds) {
+        map = new HashMap<>();
+        if (bundle.getId() == null) {
+            map.put("success_message", "参数有误!!!");
+            return map;
+        }
+        SkinBundle existBundle = skinBundleMapper.selectById(bundle.getId());
+        if (existBundle == null) {
+            map.put("success_message", "套装不存在!!!");
+            return map;
+        }
+        
+        if (bundle.getBundleName() != null) {
+            existBundle.setBundleName(bundle.getBundleName());
+        }
+        if (bundle.getBundleImg() != null) {
+            existBundle.setBundleImg(bundle.getBundleImg());
+        }
+        if (bundle.getBundlePrice() != null) {
+            existBundle.setBundlePrice(bundle.getBundlePrice());
+        }
+        if (bundle.getStartTime() != null) {
+            existBundle.setStartTime(bundle.getStartTime());
+        }
+        if (bundle.getEndTime() != null) {
+            existBundle.setEndTime(bundle.getEndTime());
+        }
+        if (bundle.getStock() != null) {
+            existBundle.setStock(bundle.getStock());
+        }
+        if (bundle.getStatus() != null) {
+            existBundle.setStatus(bundle.getStatus());
+        }
+        if (bundle.getDescription() != null) {
+            existBundle.setDescription(bundle.getDescription());
+        }
+        
+        if (skinIds != null && !skinIds.isEmpty()) {
+            QueryWrapper<SkinBundleItem> deleteWrapper = new QueryWrapper<>();
+            deleteWrapper.eq("bundle_id", bundle.getId());
+            skinBundleItemMapper.delete(deleteWrapper);
+            
+            int originalPrice = 0;
+            for (Integer skinId : skinIds) {
+                Skin skin = skinMapper.selectById(skinId);
+                if (skin != null) {
+                    originalPrice += skin.getPrice();
+                }
+                SkinBundleItem item = new SkinBundleItem(null, bundle.getId(), skinId);
+                skinBundleItemMapper.insert(item);
+            }
+            existBundle.setOriginalPrice(originalPrice);
+        }
+        
+        skinBundleMapper.updateById(existBundle);
+        map.put("success_message", "success");
+        return map;
+    }
+
+    @Override
+    @Transactional
+    public Map<String, String> deleteSkinBundle(Integer bundleId) {
+        map = new HashMap<>();
+        skinBundleMapper.deleteById(bundleId);
+        QueryWrapper<SkinBundleItem> deleteWrapper = new QueryWrapper<>();
+        deleteWrapper.eq("bundle_id", bundleId);
+        skinBundleItemMapper.delete(deleteWrapper);
+        map.put("success_message", "success");
+        return map;
+    }
+
+    @Override
+    public JSONObject getAllSkinBundleInfo(Integer page) {
+        IPage<SkinBundle> bundleIPage = new Page<>(page, 10);
+        QueryWrapper<SkinBundle> queryWrapper = new QueryWrapper<>();
+        queryWrapper.orderByDesc("id");
+
+        List<SkinBundle> bundleList = skinBundleMapper.selectPage(bundleIPage, queryWrapper).getRecords();
+        List<JSONObject> list = new ArrayList<>();
+
+        for (SkinBundle bundle : bundleList) {
+            JSONObject ans = new JSONObject();
+            ans.put("bundleId", bundle.getId());
+            ans.put("bundleName", bundle.getBundleName());
+            ans.put("bundleImg", bundle.getBundleImg());
+            ans.put("bundlePrice", bundle.getBundlePrice());
+            ans.put("originalPrice", bundle.getOriginalPrice());
+            ans.put("startTime", bundle.getStartTime());
+            ans.put("endTime", bundle.getEndTime());
+            ans.put("stock", bundle.getStock());
+            ans.put("soldCount", bundle.getSoldCount());
+            ans.put("status", bundle.getStatus());
+            ans.put("description", bundle.getDescription());
+            
+            QueryWrapper<SkinBundleItem> itemQueryWrapper = new QueryWrapper<>();
+            itemQueryWrapper.eq("bundle_id", bundle.getId());
+            List<SkinBundleItem> bundleItems = skinBundleItemMapper.selectList(itemQueryWrapper);
+            List<Integer> skinIdList = new ArrayList<>();
+            for (SkinBundleItem item : bundleItems) {
+                skinIdList.add(item.getSkinId());
+            }
+            ans.put("skinIds", skinIdList);
+            
+            list.add(ans);
+        }
+        JSONObject resp = new JSONObject();
+        resp.put("bundleInfos", list);
+        resp.put("record_count", skinBundleMapper.selectCount(null));
+        return resp;
+    }
 
 }

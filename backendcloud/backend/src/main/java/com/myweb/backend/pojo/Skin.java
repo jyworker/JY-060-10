@@ -19,4 +19,5 @@ public class Skin {
     private Float cooling;
     private Integer price;
     private String role;
+    private Integer stock;
 }
